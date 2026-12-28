@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+{% block title %}Dashboard – SharePad{% endblock %}
+
+{% block body_shell %}
+<div class="shell">
+  <aside class="sidebar">
+    <a href="/" class="logo">
+      <span class="logo-badge"><i data-lucide="file-lock-2" style="width:18px;height:18px"></i></span>
+      Share<span class="grad-text">Pad</span>
+    </a>
+    <a class="side-link active" href="/dashboard"><i data-lucide="layout-dashboard" style="width:17px"></i> Dashboard</a>
+    <a class="side-link" href="/"><i data-lucide="square-pen" style="width:17px"></i> New encrypted pad</a>
+    <a class="side-link" href="/settings"><i data-lucide="settings" style="width:17px"></i> Settings &amp; 2FA</a>
+    <div class="side-user">
+      <div class="avatar">{{ user.username[:2].upper() }}</div>
+      <div style="min-width:0; flex:1;">
+        <div style="font-weight:600; font-size:0.9rem;">{{ user.username }}</div>
+        <div style="font-size:0.76rem; color:var(--text-faint); overflow:hidden; text-overflow:ellipsis;">{{ user.email }}</div>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <h1>My Encrypted Workspace</h1>
+      <div style="margin-left:auto; display:flex; gap:0.5rem; align-items:center;">
+        <button id="theme-toggle" class="btn btn-ghost btn-sm" type="button">☀️ Light</button>
+        <a href="/" class="btn btn-primary btn-sm">+ New Pad</a>
+        <button id="logout-btn" class="btn btn-ghost btn-sm" type="button">Logout</button>
+      </div>
+    </div>
+
+    <div style="display: grid; grid-template-columns: 2fr 1fr auto; gap: 0.75rem; margin-bottom: 1.5rem;">
+      <input id="search-input" class="input" type="search" placeholder="Search by Pad ID, decrypted title, or tags..." />
+      <input id="unlock-search-pw" class="input" type="password" placeholder="Passphrase to decrypt titles/tags" />
+      <button id="btn-unlock-titles" class="btn btn-ghost" type="button">🔓 Unlock Titles</button>
+    </div>
+
+    <h2 style="font-size: 1.05rem; margin: 1.25rem 0 0.75rem; display:flex; align-items:center; gap:0.45rem;">
+      <i data-lucide="star" style="width:17px; color:var(--warning);"></i> Favorites
+    </h2>
+    <div id="favorites-list" class="grid-3" style="margin-top: 0;"></div>
+
+    <h2 style="font-size: 1.05rem; margin: 1.5rem 0 0.75rem; display:flex; align-items:center; gap:0.45rem;">
+      <i data-lucide="clock" style="width:17px; color:var(--indigo);"></i> Recent Documents
+    </h2>
+    <div id="recent-list" class="grid-3" style="margin-top: 0;"></div>
+
+    <h2 style="font-size: 1.05rem; margin: 1.5rem 0 0.75rem; display:flex; align-items:center; gap:0.45rem;">
+      <i data-lucide="share-2" style="width:17px; color:var(--success);"></i> Shared With Me
+    </h2>
+    <div id="shared-list" class="grid-3" style="margin-top: 0;"></div>
+  </main>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let allRecent = [];
+let allFavorites = [];
+let allShared = [];
+
+function renderList(containerId, items) {
+  const el = document.getElementById(containerId);
+  if (!items.length) {
+    el.innerHTML = `<p style="color: var(--text-muted);">No pads found.</p>`;
+    return;
+  }
+  el.innerHTML = items.map(p => `
+    <div class="card tilt-3d" style="padding: 1.15rem;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem;">
+        <strong>🔐 ${p._title ? p._title : p.pad_id}</strong>
+        <span class="badge">${p.has_password ? (p.kdf_algo || "pbkdf2").toUpperCase() : "Key-Link"}</span>
+      </div>
+      ${p._tags ? `<div style="font-size:0.78rem; color: var(--indigo); margin-bottom:0.35rem;">🏷️ ${p._tags}</div>` : ""}
+      <div style="font-size:0.8rem; color: var(--text-muted); margin-bottom:0.85rem;">
+        ID: ${p.pad_id} · Updated: ${new Date(p.updated_at).toLocaleString()} · v${p.version}
+        ${p.has_password ? "" : "<br/><em>Requires original #k=... URL to decrypt</em>"}
+      </div>
+      <div style="display:flex; gap:0.5rem;">
+        <a href="/pad/${p.pad_id}" class="btn btn-sm btn-primary">Open</a>
+        ${p.share_permission ? `<span class="badge">${p.share_permission.toUpperCase()}</span>` : `<button class="btn btn-sm btn-danger" onclick="deletePad('${p.pad_id}')">Delete</button>`}
+      </div>
+    </div>
+  `).join("");
+}
+
+async function loadDashboard() {
+  const res = await fetch("/api/dashboard");
+  if (!res.ok) return;
+  const data = await res.json();
+  allRecent = data.recent || [];
+  allFavorites = data.favorites || [];
+  allShared = data.shared_with_me || [];
+  renderList("favorites-list", allFavorites);
+  renderList("recent-list", allRecent);
+  renderList("shared-list", allShared);
+}
+
+async function unlockTitlesWithPassword(pw) {
+  let unlocked = 0;
+  for (const p of [...allRecent, ...allFavorites]) {
+    if (!p.has_password || !p.salt || !p.title_ciphertext) continue;
+    try {
+      const saltBytes = SharePadCrypto.fromBase64Url(p.salt);
+      const key = await SharePadCrypto.deriveKeyFromPassword(
+        pw,
+        saltBytes,
+        p.kdf_iterations || 600000,
+        p.kdf_algo || "pbkdf2"
+      );
+      p._title = await SharePadCrypto.decryptText(p.title_ciphertext, p.title_iv, key);
+      if (p.tags_ciphertext && p.tags_iv) {
+        p._tags = await SharePadCrypto.decryptText(p.tags_ciphertext, p.tags_iv, key);
+      }
+      unlocked++;
+    } catch (_) {}
+  }
+  renderList("favorites-list", allFavorites);
+  renderList("recent-list", allRecent);
+  showToast(unlocked > 0 ? `Decrypted ${unlocked} pad title(s)` : "No matching pads unlocked");
+}
+
+document.getElementById("btn-unlock-titles").addEventListener("click", () => {
+  const pw = document.getElementById("unlock-search-pw").value;
+  if (pw) unlockTitlesWithPassword(pw);
+});
+
+async function deletePad(padId) {
+  if (!confirm(`Delete pad ${padId}?`)) return;
+  const res = await fetch(`/api/pads/${padId}`, { method: "DELETE" });
+  if (res.ok) {
+    showToast("Pad deleted");
+    loadDashboard();
+  }
+}
+
+document.getElementById("search-input").addEventListener("input", (e) => {
+  const q = e.target.value.trim().toLowerCase();
+  const match = (p) =>
+    p.pad_id.toLowerCase().includes(q) ||
+    (p._title && p._title.toLowerCase().includes(q)) ||
+    (p._tags && p._tags.toLowerCase().includes(q));
+  renderList("recent-list", allRecent.filter(match));
+  renderList("favorites-list", allFavorites.filter(match));
+  renderList("shared-list", allShared.filter(match));
+});
+
+loadDashboard();
+</script>
+{% endblock %}

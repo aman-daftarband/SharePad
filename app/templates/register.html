@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Register – SharePad{% endblock %}
+
+{% block content %}
+<div class="auth-wrap">
+  <div class="card tilt-3d auth-card">
+    <div class="logo-badge" style="width:44px;height:44px;border-radius:12px;margin-bottom:0.85rem;">
+      <i data-lucide="user-plus" style="width:20px"></i>
+    </div>
+    <h2 style="margin-bottom: 0.35rem;">Create your account</h2>
+    <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 1.25rem;">Your notes are encrypted before leaving your browser.</p>
+    <form id="register-form">
+      <div class="form-group">
+        <label for="username">Username</label>
+        <input id="username" class="input" type="text" required minlength="3" />
+      </div>
+      <div class="form-group">
+        <label for="email">Email</label>
+        <input id="email" class="input" type="email" required />
+      </div>
+      <div class="form-group">
+        <label for="password">Password (min 8 characters)</label>
+        <input id="password" class="input" type="password" required minlength="8" />
+      </div>
+      <button type="submit" class="btn btn-primary" style="width: 100%;">Create Account</button>
+    </form>
+    <p style="margin-top: 1rem; font-size: 0.9rem; color: var(--text-muted);">
+      Already have an account? <a href="/login">Login here</a>
+    </p>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.getElementById("register-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const res = await fetch("/api/auth/register", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      username: document.getElementById("username").value,
+      email: document.getElementById("email").value,
+      password: document.getElementById("password").value
+    })
+  });
+  const data = await res.json();
+  if (res.ok) {
+    window.location.href = "/dashboard";
+  } else {
+    showToast(data.error || "Registration failed");
+  }
+});
+</script>
+{% endblock %}

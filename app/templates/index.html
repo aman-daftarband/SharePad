@@ -1,0 +1,224 @@
+{% extends "base.html" %}
+{% block title %}SharePad – Write. Encrypt. Share. Collaborate.{% endblock %}
+
+{% block content %}
+<section class="hero-3d">
+  <canvas id="hero-3d-canvas"></canvas>
+  <div class="hero-inner">
+    <div class="pill"><span class="dot"></span> AES-256-GCM · Argon2id · Yjs CRDT · Offline PWA</div>
+    <h1>Write. Encrypt.<br><span class="grad-text">Share. Collaborate.</span></h1>
+    <p class="lead">
+      Zero-knowledge encrypted workspace for your notes, code, and files.
+      Everything is sealed in your browser before touching the server.
+    </p>
+
+    <div class="card tilt-3d" style="max-width: 580px; margin: 0 auto; text-align: left;">
+      <h2 style="margin-bottom: 0.75rem; font-size: 1.15rem; display: flex; align-items: center; gap: 0.5rem;">
+        <i data-lucide="lock-keyhole" style="width:18px; color: var(--indigo);"></i>
+        Create a New Encrypted Pad
+      </h2>
+      {% if not user %}
+        <p style="font-size: 0.84rem; color: var(--text-muted); margin-bottom: 0.9rem;">
+          Tip: <a href="/login">Sign in</a> first if you want this pad listed on your Dashboard.
+        </p>
+      {% endif %}
+      <form id="create-pad-form">
+        <div class="form-group">
+          <label for="pad-title">Note Title (encrypted client-side)</label>
+          <input id="pad-title" class="input" type="text" placeholder="Untitled Secret Note" />
+        </div>
+        <div class="form-group">
+          <label for="pad-tags">Tags / Folder (comma-separated, encrypted client-side)</label>
+          <input id="pad-tags" class="input" type="text" placeholder="work, snippets, private" />
+        </div>
+        <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 0.75rem;">
+          <div class="form-group">
+            <label for="pad-password">Optional Passphrase (set one to reopen from Dashboard anytime)</label>
+            <input id="pad-password" class="input" type="password" placeholder="Optional strong passphrase" />
+          </div>
+          <div class="form-group">
+            <label for="pad-kdf">Key Derivation</label>
+            <select id="pad-kdf">
+              <option value="argon2id">Argon2id (Recommended)</option>
+              <option value="pbkdf2">PBKDF2-SHA256</option>
+            </select>
+          </div>
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+          <div class="form-group">
+            <label for="pad-expiry">Auto-Expiration</label>
+            <select id="pad-expiry">
+              <option value="">Never</option>
+              <option value="1">1 Hour</option>
+              <option value="24">24 Hours</option>
+              <option value="168">7 Days</option>
+            </select>
+          </div>
+          <div class="form-group" style="display: flex; align-items: center; gap: 0.5rem; padding-top: 1.65rem;">
+            <input id="pad-self-destruct" type="checkbox" style="width: auto;" />
+            <label for="pad-self-destruct" style="margin: 0;">Self-destruct after first read</label>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary" style="width: 100%;">
+          <i data-lucide="shield-check" style="width:17px"></i> Create Encrypted Pad
+        </button>
+      </form>
+    </div>
+
+    <div class="hero-stats">
+      <div class="stat"><b class="grad-text">AES-256</b><span>GCM encryption</span></div>
+      <div class="stat"><b class="grad-text">0</b><span>plaintext on servers</span></div>
+      <div class="stat"><b class="grad-text">CRDT</b><span>conflict-free sync</span></div>
+      <div class="stat"><b class="grad-text">PWA</b><span>works offline</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="grid-3 reveal">
+  <div class="card tilt-3d">
+    <div class="card-icon"><i data-lucide="lock-keyhole" style="width:22px"></i></div>
+    <h3>Zero-Knowledge E2EE</h3>
+    <p style="color: var(--text-muted); margin-top: 0.4rem;">
+      AES-256-GCM + Argon2id / PBKDF2 runs in your browser with a fresh 96-bit IV on every save.
+    </p>
+  </div>
+  <div class="card tilt-3d">
+    <div class="card-icon"><i data-lucide="users" style="width:22px"></i></div>
+    <h3>Encrypted CRDT Sync</h3>
+    <p style="color: var(--text-muted); margin-top: 0.4rem;">
+      Yjs delta updates are encrypted client-side and relayed over Socket.IO for conflict-free editing.
+    </p>
+  </div>
+  <div class="card tilt-3d">
+    <div class="card-icon"><i data-lucide="paperclip" style="width:22px"></i></div>
+    <h3>25 MB Encrypted Files</h3>
+    <p style="color: var(--text-muted); margin-top: 0.4rem;">
+      Encrypt PDFs, images, and attachments in your browser before uploading.
+    </p>
+  </div>
+  <div class="card tilt-3d">
+    <div class="card-icon"><i data-lucide="history" style="width:22px"></i></div>
+    <h3>Visual Version Diff</h3>
+    <p style="color: var(--text-muted); margin-top: 0.4rem;">
+      Decrypt historical revisions in-browser and inspect line-by-line diffs before restoring.
+    </p>
+  </div>
+  <div class="card tilt-3d">
+    <div class="card-icon"><i data-lucide="key-round" style="width:22px"></i></div>
+    <h3>ECDH &amp; Link Sharing</h3>
+    <p style="color: var(--text-muted); margin-top: 0.4rem;">
+      Share with read/edit links, self-destructing notes, or direct @username ECDH key wrapping.
+    </p>
+  </div>
+  <div class="card tilt-3d">
+    <div class="card-icon"><i data-lucide="wifi-off" style="width:22px"></i></div>
+    <h3>Offline-First PWA</h3>
+    <p style="color: var(--text-muted); margin-top: 0.4rem;">
+      Open cached pads with your passphrase offline and auto-sync encrypted edits when reconnected.
+    </p>
+  </div>
+</section>
+
+<section class="mockup-section reveal">
+  <div class="mockup-3d">
+    <div class="mockup-bar">
+      <span class="d" style="background:#ff5f57"></span>
+      <span class="d" style="background:#febc2e"></span>
+      <span class="d" style="background:#28c840"></span>
+      <span style="margin-left: 0.5rem; font-family: var(--mono); font-size: 0.78rem; color: var(--text-faint);">launch-checklist.md</span>
+      <span class="badge badge-success" style="margin-left: auto;">AES-256-GCM</span>
+    </div>
+    <div class="mockup-body">
+      <div class="mockup-code">
+        <span style="color:var(--text-faint)">&lt;!-- E2EE in browser --&gt;</span><br/>
+        <span style="color:#c792ea">#</span> Launch Checklist<br/><br/>
+        <span style="color:#c792ea">-</span> Rotate <span style="color:#a5d6a7">"DB keys"</span><br/>
+        <span style="color:#c792ea">-</span> Enable <span style="color:#82aaff">2FA + TOTP</span><br/>
+        <span style="color:#c792ea">-</span> Sync via <span style="color:#82aaff">Yjs CRDT</span>
+      </div>
+      <div class="mockup-preview">
+        <h4 style="color: var(--text); margin-bottom: 0.5rem;">Launch Checklist</h4>
+        <p>• Rotate <strong>DB keys</strong></p>
+        <p>• Enable <strong>2FA + TOTP</strong></p>
+        <p>• Sync via <strong>Yjs CRDT</strong></p>
+      </div>
+    </div>
+  </div>
+  <div>
+    <div class="pill" style="margin-bottom: 0.75rem;">The Editor</div>
+    <h2 style="font-size: 2rem; line-height: 1.15; letter-spacing: -0.8px;">
+      Built for <span class="grad-text">code, theory &amp; privacy</span>
+    </h2>
+    <ul class="check-list">
+      <li><i data-lucide="check-circle-2" style="width:18px; color:var(--success);"></i> CodeMirror syntax modes &amp; live Markdown preview</li>
+      <li><i data-lucide="check-circle-2" style="width:18px; color:var(--success);"></i> Encrypted autosave + IndexedDB offline queue</li>
+      <li><i data-lucide="check-circle-2" style="width:18px; color:var(--success);"></i> TOTP 2FA with QR code &amp; backup recovery codes</li>
+      <li><i data-lucide="check-circle-2" style="width:18px; color:var(--success);"></i> Export to TXT, Markdown, or PDF</li>
+    </ul>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+document.getElementById("create-pad-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const title = document.getElementById("pad-title").value.trim() || "Untitled Note";
+  const tags = document.getElementById("pad-tags").value.trim();
+  const password = document.getElementById("pad-password").value;
+  const kdfAlgo = document.getElementById("pad-kdf").value;
+  const expiryVal = document.getElementById("pad-expiry").value;
+  const selfDestruct = document.getElementById("pad-self-destruct").checked;
+
+  try {
+    let key, keyB64 = null, saltB64 = null;
+    const iterations = kdfAlgo === "argon2id" ? 3 : 600000;
+    if (password) {
+      const salt = SharePadCrypto.generateSalt();
+      saltB64 = SharePadCrypto.toBase64Url(salt);
+      key = await SharePadCrypto.deriveKeyFromPassword(password, salt, iterations, kdfAlgo);
+    } else {
+      const gen = await SharePadCrypto.generateKey();
+      key = gen.key;
+      keyB64 = gen.keyB64;
+    }
+
+    const encBody = await SharePadCrypto.encryptText("", key);
+    const encTitle = await SharePadCrypto.encryptText(title, key);
+    const encTags = tags ? await SharePadCrypto.encryptText(tags, key) : null;
+
+    const payload = {
+      ciphertext: encBody.ciphertext,
+      iv: encBody.iv,
+      salt: saltB64,
+      kdf_algo: kdfAlgo,
+      kdf_iterations: iterations,
+      has_password: Boolean(password),
+      title_ciphertext: encTitle.ciphertext,
+      title_iv: encTitle.iv,
+      tags_ciphertext: encTags ? encTags.ciphertext : null,
+      tags_iv: encTags ? encTags.iv : null,
+      self_destruct: selfDestruct,
+      expires_in_hours: expiryVal ? Number(expiryVal) : null
+    };
+
+    const res = await fetch("/api/pads", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      showToast(data.error || "Failed to create pad");
+      return;
+    }
+
+    const url = `/pad/${data.pad.pad_id}` + (keyB64 ? `#k=${keyB64}` : "");
+    window.location.href = url;
+  } catch (err) {
+    showToast("Encryption error: " + err.message);
+  }
+});
+</script>
+{% endblock %}

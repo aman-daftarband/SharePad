@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}Login – SharePad{% endblock %}
+
+{% block content %}
+<div class="auth-wrap">
+  <div class="card tilt-3d auth-card">
+    <div class="logo-badge" style="width:44px;height:44px;border-radius:12px;margin-bottom:0.85rem;">
+      <i data-lucide="log-in" style="width:20px"></i>
+    </div>
+    <h2 style="margin-bottom: 0.35rem;">Welcome back</h2>
+    <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 1.25rem;">Sign in to your encrypted workspace.</p>
+    <form id="login-form">
+      <div class="form-group">
+        <label for="identifier">Username or Email</label>
+        <input id="identifier" class="input" type="text" required />
+      </div>
+      <div class="form-group">
+        <label for="password">Password</label>
+        <input id="password" class="input" type="password" required />
+      </div>
+      <div id="totp-group" class="form-group" style="display: none;">
+        <label for="totp-code">2FA Authenticator or Backup Code</label>
+        <input id="totp-code" class="input" type="text" maxlength="12" placeholder="6-digit code or XXXX-XXXX" />
+      </div>
+      <button type="submit" class="btn btn-primary" style="width: 100%;">Login</button>
+    </form>
+    <p style="margin-top: 1rem; font-size: 0.9rem; color: var(--text-muted);">
+      Need an account? <a href="/register">Register here</a>
+    </p>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.getElementById("login-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const payload = {
+    username: document.getElementById("identifier").value,
+    password: document.getElementById("password").value
+  };
+  const totpVal = document.getElementById("totp-code").value.trim();
+  if (totpVal) payload.totp_code = totpVal;
+
+  const res = await fetch("/api/auth/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
+  });
+  const data = await res.json();
+  if (res.ok) {
+    window.location.href = "/dashboard";
+  } else {
+    if (data.requires_2fa) {
+      document.getElementById("totp-group").style.display = "block";
+      document.getElementById("totp-code").focus();
+    }
+    showToast(data.error || "Login failed");
+  }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,168 @@
+{% extends "base.html" %}
+{% block title %}Pad {{ pad_id }} – SharePad{% endblock %}
+{% block head %}
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.18/codemirror.min.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.18/addon/dialog/dialog.min.css" />
+{% endblock %}
+
+{% block content %}
+<div id="editor-shell" class="editor-shell" data-pad-id="{{ pad_id }}">
+  <div class="editor-toolbar">
+    <div class="toolbar-group">
+      <input id="pad-title" class="editor-title-input" type="text" value="Untitled Note" aria-label="Note title" />
+      <input id="pad-tags" class="editor-title-input" type="text" placeholder="Tags..." style="min-width: 110px; font-size: 0.85rem; font-weight: 400;" aria-label="Encrypted tags" />
+      <span id="save-status" class="badge badge-success">🔒 Encrypted</span>
+      <span id="collab-status" class="badge">👥 1 online</span>
+    </div>
+    <div class="toolbar-group">
+      <select id="editor-mode" class="btn btn-sm" aria-label="Syntax mode" style="width: auto;">
+        <option value="markdown">Markdown</option>
+        <option value="null">Plain Text</option>
+        <option value="python">Python</option>
+        <option value="javascript">JavaScript</option>
+        <option value="htmlmixed">HTML</option>
+        <option value="css">CSS</option>
+      </select>
+      <button id="btn-save" class="btn btn-sm btn-primary" type="button" title="Save & Create Version (Ctrl+S)">💾 Save</button>
+      <button id="btn-preview" class="btn btn-sm" type="button" title="Toggle Markdown Preview">👁️ Preview</button>
+      <button id="btn-fullscreen" class="btn btn-sm" type="button" title="Toggle Fullscreen">⛶ Fullscreen</button>
+      <button id="btn-favorite" class="btn btn-sm" type="button" title="Toggle Favorite">☆</button>
+      <button id="btn-export-txt" class="btn btn-sm" type="button">TXT</button>
+      <button id="btn-export-md" class="btn btn-sm" type="button">MD</button>
+      <button id="btn-export-pdf" class="btn btn-sm" type="button">PDF</button>
+      <button id="btn-versions" class="btn btn-sm" type="button">🕒 History</button>
+      <button id="btn-attachments" class="btn btn-sm" type="button">📎 Files</button>
+      <button id="btn-duplicate" class="btn btn-sm" type="button">⧉ Duplicate</button>
+      <button id="btn-share" class="btn btn-sm btn-primary" type="button">🔗 Share</button>
+      <button id="btn-delete" class="btn btn-sm btn-danger" type="button">🗑</button>
+    </div>
+  </div>
+
+  <div id="editor-panes" class="editor-panes">
+    <textarea id="note-editor" class="note-textarea" placeholder="Start typing your encrypted note... (Ctrl+S to save)"></textarea>
+    <div id="markdown-preview" class="markdown-preview" style="display: none;"></div>
+  </div>
+
+  <div class="editor-statusbar">
+    <span id="word-stats">0 words · 0 characters</span>
+    <span id="pad-meta">AES-256-GCM · Client-side E2EE</span>
+  </div>
+</div>
+
+<!-- Passphrase / Key Modal -->
+<div id="password-modal" class="modal-backdrop">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="unlock-modal-title">🔐 Enter Pad Passphrase</h3>
+    </div>
+    <form id="unlock-form">
+      <div class="form-group">
+        <label id="unlock-modal-label" for="unlock-password">Passphrase (never sent to server)</label>
+        <input id="unlock-password" class="input" type="password" required />
+      </div>
+      <button type="submit" class="btn btn-primary" style="width: 100%;">Decrypt Pad</button>
+    </form>
+  </div>
+</div>
+
+<!-- Share Modal -->
+<div id="share-modal" class="modal-backdrop">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>🔗 Share Encrypted Pad</h3>
+      <button class="btn btn-sm" type="button" onclick="closeModal('share-modal')">✕</button>
+    </div>
+    <form id="create-share-form" style="margin-bottom: 1rem;">
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+        <div class="form-group">
+          <label for="share-permission">Permission</label>
+          <select id="share-permission">
+            <option value="read">Read-only</option>
+            <option value="edit">Can edit</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="share-expiry">Link Expiration</label>
+          <select id="share-expiry">
+            <option value="">Never</option>
+            <option value="1">1 Hour</option>
+            <option value="24">24 Hours</option>
+            <option value="168">7 Days</option>
+          </select>
+        </div>
+      </div>
+      <button type="submit" class="btn btn-primary" style="width: 100%;">Generate Share Link</button>
+    </form>
+    <div id="share-links-list" style="display: flex; flex-direction: column; gap: 0.5rem;"></div>
+    <hr style="border: none; border-top: 1px solid var(--border); margin: 1rem 0;" />
+    <h4 style="font-size: 0.95rem; margin-bottom: 0.5rem;">Share Directly with Account (ECDH)</h4>
+    <form id="share-user-form">
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem;">
+        <input id="share-username" class="input" type="text" placeholder="Recipient username" required />
+        <select id="share-user-permission">
+          <option value="read">Read-only</option>
+          <option value="edit">Can edit</option>
+        </select>
+      </div>
+      <input id="share-user-passphrase" class="input" type="password" placeholder="Your ECDH keypair passphrase" style="margin-top: 0.5rem;" required />
+      <button type="submit" class="btn btn-sm btn-primary" style="width: 100%; margin-top: 0.5rem;">🔐 Wrap Key &amp; Share</button>
+    </form>
+  </div>
+</div>
+
+<!-- Attachments Modal -->
+<div id="attachments-modal" class="modal-backdrop">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>📎 Encrypted Attachments</h3>
+      <button class="btn btn-sm" type="button" onclick="closeModal('attachments-modal')">✕</button>
+    </div>
+    <form id="upload-attachment-form" style="margin-bottom: 1rem;">
+      <input id="attachment-file" class="input" type="file" required />
+      <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 0.5rem;">🔒 Encrypt &amp; Upload (max 25 MB)</button>
+    </form>
+    <div id="attachments-list" style="display: flex; flex-direction: column; gap: 0.5rem;"></div>
+    <div id="attachment-preview" style="margin-top: 0.75rem;"></div>
+  </div>
+</div>
+
+<!-- Versions Modal -->
+<div id="versions-modal" class="modal-backdrop">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>🕒 Encrypted Version History</h3>
+      <button class="btn btn-sm" type="button" onclick="closeModal('versions-modal')">✕</button>
+    </div>
+    <div id="versions-list" style="display: flex; flex-direction: column; gap: 0.5rem;"></div>
+    <div id="version-diff-view" style="display: none; margin-top: 1rem;">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <strong id="diff-title" style="font-size:0.9rem;">Diff</strong>
+        <button class="btn btn-sm" type="button" onclick="document.getElementById('version-diff-view').style.display='none'">Hide Diff</button>
+      </div>
+      <div id="diff-content" class="diff-box"></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.socket.io/4.8.1/socket.io.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.4/dist/purify.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.18/codemirror.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.18/mode/markdown/markdown.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.18/mode/python/python.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.18/mode/javascript/javascript.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.18/mode/xml/xml.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.18/mode/css/css.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.18/mode/htmlmixed/htmlmixed.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.18/addon/dialog/dialog.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.18/addon/search/searchcursor.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.18/addon/search/search.min.js"></script>
+<script type="module">
+  import * as Y from "https://esm.sh/yjs@13.6.20";
+  window.Y = Y;
+  window.dispatchEvent(new Event("yjs-ready"));
+</script>
+<script src="{{ url_for('static', filename='js/editor.js') }}"></script>
+{% endblock %}

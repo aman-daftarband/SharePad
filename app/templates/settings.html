@@ -1,0 +1,236 @@
+{% extends "base.html" %}
+{% block title %}Account Settings – SharePad{% endblock %}
+
+{% block body_shell %}
+<div class="shell">
+  <aside class="sidebar">
+    <a href="/" class="logo">
+      <span class="logo-badge"><i data-lucide="file-lock-2" style="width:18px;height:18px"></i></span>
+      Share<span class="grad-text">Pad</span>
+    </a>
+    <a class="side-link" href="/dashboard"><i data-lucide="layout-dashboard" style="width:17px"></i> Dashboard</a>
+    <a class="side-link" href="/"><i data-lucide="square-pen" style="width:17px"></i> New encrypted pad</a>
+    <a class="side-link active" href="/settings"><i data-lucide="settings" style="width:17px"></i> Settings &amp; 2FA</a>
+    <div class="side-user">
+      <div class="avatar">{{ user.username[:2].upper() }}</div>
+      <div style="min-width:0; flex:1;">
+        <div style="font-weight:600; font-size:0.9rem;">{{ user.username }}</div>
+        <div style="font-size:0.76rem; color:var(--text-faint); overflow:hidden; text-overflow:ellipsis;">{{ user.email }}</div>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <h1>Account &amp; Security Settings</h1>
+      <div style="margin-left:auto; display:flex; gap:0.5rem;">
+        <button id="theme-toggle" class="btn btn-ghost btn-sm" type="button">☀️ Light</button>
+        <button id="logout-btn" class="btn btn-danger btn-sm" type="button">Logout</button>
+      </div>
+    </div>
+
+    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.25rem; max-width: 980px;">
+      <div class="card tilt-3d">
+        <h3 style="font-size: 1.05rem; margin-bottom: 0.75rem;">Change Account Password</h3>
+        <form id="password-form">
+          <div class="form-group">
+            <label for="current-pw">Current Password</label>
+            <input id="current-pw" class="input" type="password" required />
+          </div>
+          <div class="form-group">
+            <label for="new-pw">New Password (min 8 characters)</label>
+            <input id="new-pw" class="input" type="password" required minlength="8" />
+          </div>
+          <button type="submit" class="btn btn-primary">Update Password</button>
+        </form>
+      </div>
+
+      <div class="card tilt-3d">
+        <h3 style="font-size: 1.05rem; margin-bottom: 0.75rem;">Two-Factor Authentication (TOTP)</h3>
+        {% if user.totp_enabled %}
+          <p class="badge badge-success" style="margin-bottom: 0.75rem;">✅ 2FA Enabled</p>
+          <form id="disable-2fa-form">
+            <div class="form-group">
+              <label for="disable-pw">Account Password</label>
+              <input id="disable-pw" class="input" type="password" required />
+            </div>
+            <div class="form-group">
+              <label for="disable-code">Current 6-digit TOTP Code</label>
+              <input id="disable-code" class="input" type="text" inputmode="numeric" maxlength="6" required />
+            </div>
+            <button type="submit" class="btn btn-danger">Disable 2FA</button>
+          </form>
+        {% else %}
+          <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 0.75rem;">
+            Protect your account with an authenticator app and one-time backup recovery codes.
+          </p>
+          <button id="btn-setup-2fa" type="button" class="btn btn-primary">Enable 2FA</button>
+          <div id="setup-2fa-box" style="display: none; margin-top: 1rem;">
+            <div id="totp-qr" style="background: #fff; padding: 10px; display: inline-block; border-radius: 8px; margin-bottom: 0.75rem;"></div>
+            <div class="form-group">
+              <label>Secret Key</label>
+              <input id="totp-secret-display" class="input" readonly onclick="this.select()" />
+            </div>
+            <div class="form-group">
+              <label>otpauth URI</label>
+              <input id="totp-uri-display" class="input" readonly onclick="this.select()" style="font-size: 0.8rem;" />
+            </div>
+            <form id="enable-2fa-form">
+              <div class="form-group">
+                <label for="enable-code">Enter 6-digit Verification Code</label>
+                <input id="enable-code" class="input" type="text" inputmode="numeric" maxlength="6" required />
+              </div>
+              <button type="submit" class="btn btn-primary">Verify &amp; Activate 2FA</button>
+            </form>
+            <div id="backup-codes-box" style="display: none; margin-top: 1rem;" class="card">
+              <strong>Save Your One-Time Backup Recovery Codes:</strong>
+              <pre id="backup-codes-list" style="margin-top: 0.5rem; font-size: 0.88rem;"></pre>
+              <button type="button" class="btn btn-sm btn-primary" onclick="window.location.reload()">Done</button>
+            </div>
+          </div>
+        {% endif %}
+      </div>
+
+      <div class="card tilt-3d">
+        <h3 style="font-size: 1.05rem; margin-bottom: 0.75rem;">Account Sharing Keypair (ECDH P-256)</h3>
+        <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 0.75rem;">
+          {% if user.ecdh_public_key %}
+            ✅ ECDH keypair configured — other users can share pads directly with <strong>@{{ user.username }}</strong>.
+          {% else %}
+            Generate an encrypted ECDH keypair so other users can share pads directly with your username without #k= links.
+          {% endif %}
+        </p>
+        <form id="ecdh-form">
+          <div class="form-group">
+            <label for="ecdh-passphrase">Keypair Passphrase (encrypts your private key locally)</label>
+            <input id="ecdh-passphrase" class="input" type="password" required minlength="6" />
+          </div>
+          <button type="submit" class="btn btn-primary">
+            {% if user.ecdh_public_key %}Rotate ECDH Keypair{% else %}Generate ECDH Keypair{% endif %}
+          </button>
+        </form>
+      </div>
+    </div>
+  </main>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+document.getElementById("password-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const res = await fetch("/api/auth/settings", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      current_password: document.getElementById("current-pw").value,
+      new_password: document.getElementById("new-pw").value
+    })
+  });
+  const data = await res.json();
+  if (res.ok) {
+    showToast("Password updated");
+    e.target.reset();
+  } else {
+    showToast(data.error || "Update failed");
+  }
+});
+
+const setupBtn = document.getElementById("btn-setup-2fa");
+if (setupBtn) {
+  setupBtn.addEventListener("click", async () => {
+    const res = await fetch("/api/auth/2fa/setup", { method: "POST" });
+    const data = await res.json();
+    if (res.ok) {
+      document.getElementById("totp-secret-display").value = data.secret;
+      document.getElementById("totp-uri-display").value = data.otpauth_uri;
+      document.getElementById("setup-2fa-box").style.display = "block";
+      const qrEl = document.getElementById("totp-qr");
+      qrEl.innerHTML = "";
+      if (window.QRCode) {
+        new QRCode(qrEl, { text: data.otpauth_uri, width: 160, height: 160 });
+      }
+    }
+  });
+}
+
+const enableForm = document.getElementById("enable-2fa-form");
+if (enableForm) {
+  enableForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const res = await fetch("/api/auth/2fa/enable", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code: document.getElementById("enable-code").value })
+    });
+    const data = await res.json();
+    if (res.ok) {
+      showToast("2FA enabled! Save your backup codes.");
+      document.getElementById("backup-codes-list").textContent = (data.backup_codes || []).join("\n");
+      document.getElementById("backup-codes-box").style.display = "block";
+    } else {
+      showToast(data.error || "Invalid code");
+    }
+  });
+}
+
+const disableForm = document.getElementById("disable-2fa-form");
+if (disableForm) {
+  disableForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const res = await fetch("/api/auth/2fa/disable", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        password: document.getElementById("disable-pw").value,
+        code: document.getElementById("disable-code").value
+      })
+    });
+    const data = await res.json();
+    if (res.ok) {
+      showToast("2FA disabled");
+      window.location.reload();
+    } else {
+      showToast(data.error || "Could not disable 2FA");
+    }
+  });
+}
+
+const ecdhForm = document.getElementById("ecdh-form");
+if (ecdhForm) {
+  ecdhForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const pw = document.getElementById("ecdh-passphrase").value;
+    try {
+      const kp = await SharePadCrypto.generateECDHKeyPair();
+      const pubJwk = await crypto.subtle.exportKey("jwk", kp.publicKey);
+      const privJwk = await crypto.subtle.exportKey("jwk", kp.privateKey);
+      const salt = SharePadCrypto.generateSalt();
+      const wrapKey = await SharePadCrypto.deriveKeyFromPassword(pw, salt, 600000);
+      const encPriv = await SharePadCrypto.encryptText(JSON.stringify(privJwk), wrapKey);
+
+      const res = await fetch("/api/auth/keys", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ecdh_public_key: JSON.stringify(pubJwk),
+          ecdh_private_key_enc: encPriv.ciphertext,
+          ecdh_private_iv: encPriv.iv,
+          ecdh_salt: SharePadCrypto.toBase64Url(salt)
+        })
+      });
+      if (res.ok) {
+        showToast("ECDH keypair saved");
+        window.location.reload();
+      } else {
+        const d = await res.json();
+        showToast(d.error || "Failed to save keypair");
+      }
+    } catch (err) {
+      showToast("Keypair error: " + err.message);
+    }
+  });
+}
+</script>
+{% endblock %}

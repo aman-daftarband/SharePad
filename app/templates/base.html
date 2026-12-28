@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="{{ user.theme if user else 'dark' }}">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="csrf-token" content="{{ csrf_token() }}" />
+  <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <title>{% block title %}SharePad – Secure Encrypted Notepad{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+  {% block head %}{% endblock %}
+</head>
+<body>
+  {% block body_shell %}
+  <nav class="navbar">
+    <div class="navbar-inner">
+      <a href="/" class="logo">
+        <span class="logo-badge"><i data-lucide="file-lock-2" style="width:18px;height:18px"></i></span>
+        Share<span class="grad-text">Pad</span>
+      </a>
+      <div class="nav-cta" style="margin-left: auto;">
+        <button id="theme-toggle" class="btn btn-ghost btn-sm" type="button">☀️ Light</button>
+        {% if user %}
+          <a href="/dashboard" class="btn btn-ghost btn-sm">Dashboard</a>
+          <a href="/settings" class="btn btn-ghost btn-sm">Settings</a>
+          <button id="logout-btn" class="btn btn-ghost btn-sm" type="button">Logout ({{ user.username }})</button>
+        {% else %}
+          <a href="/login" class="btn btn-ghost btn-sm">Login</a>
+          <a href="/register" class="btn btn-primary btn-sm">Get started</a>
+        {% endif %}
+      </div>
+    </div>
+  </nav>
+
+  <main class="container">
+    {% block content %}{% endblock %}
+  </main>
+  {% endblock %}
+
+  <div id="toast-container" class="toast-container"></div>
+  <script src="https://cdn.jsdelivr.net/npm/hash-wasm@4.11.0/dist/argon2id.umd.min.js"></script>
+  <script src="{{ url_for('static', filename='js/crypto.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/offline.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/effects3d.js') }}"></script>
+  <script>
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    }
+    if (window.lucide) lucide.createIcons();
+  </script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>
